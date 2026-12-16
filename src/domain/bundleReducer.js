@@ -27,10 +27,22 @@ const DEFAULT_ACTIVE_VARIANTS = {
   microsd: '256gb',
 }
 
+// The seed above is module-level, so it is cloned per call: two mounted
+// providers (or a test that tweaks one state) must never share the same
+// nested quantity objects.
+function cloneSelections(selections) {
+  return Object.fromEntries(
+    Object.entries(selections).map(([productId, variantQuantities]) => [
+      productId,
+      { ...variantQuantities },
+    ])
+  )
+}
+
 export function createInitialBundleState() {
   return {
-    selections: DEFAULT_SELECTIONS,
-    activeVariants: DEFAULT_ACTIVE_VARIANTS,
+    selections: cloneSelections(DEFAULT_SELECTIONS),
+    activeVariants: { ...DEFAULT_ACTIVE_VARIANTS },
     expandedStep: FIRST_STEP_ID,
   }
 }
@@ -91,7 +103,10 @@ function hydrate(state, payload) {
   return {
     selections: payload.selections ?? state.selections,
     activeVariants: payload.activeVariants ?? state.activeVariants,
-    expandedStep: payload.expandedStep ?? state.expandedStep,
+    // Presence, not truthiness: a saved system with every step collapsed
+    // stores `expandedStep: null`, which must be honoured instead of
+    // falling back to the default step.
+    expandedStep: 'expandedStep' in payload ? payload.expandedStep : state.expandedStep,
   }
 }
 
